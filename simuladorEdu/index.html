@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataEducation - Dashboard</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            bg: '#0f172a',
+                            surface: '#1e293b',
+                            border: '#334155'
+                        },
+                        brand: {
+                            blue: '#3b82f6',
+                            green: '#10b981',
+                            red: '#ef4444',
+                            yellow: '#f59e0b'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'slide-in': 'slideIn 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { opacity: 0, transform: 'translateX(-20px)' },
+                            '100%': { opacity: 1, transform: 'translateX(0)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Fallback error display -->
+    <div id="error-boundary" style="color: red; padding: 20px; font-family: sans-serif; display: none;">
+        <h2>Ocorreu um erro ao carregar a aplicação</h2>
+        <pre id="error-message"></pre>
+    </div>
+
+    <div id="root"></div>
+
+    <script>
+        // Catch global errors to help debugging
+        window.addEventListener('error', function (e) {
+            document.getElementById('error-boundary').style.display = 'block';
+            document.getElementById('error-message').textContent = e.message + ' at ' + e.filename + ':' + e.lineno;
+        });
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useCallback, useRef } = React;
+
+        // --- ICONS ---
+        const IconDashboard = () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>;
+        const IconUsers = () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>;
+        const IconAlerts = () => <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>;
+        const IconTrendingUp = () => <svg className="w-5 h-5 text-brand-green" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>;
+        const IconTrendingDown = () => <svg className="w-5 h-5 text-brand-red" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" /></svg>;
+        const IconCheck = () => <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>;
+        const IconWarning = () => <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>;
+
+        // --- DATA GENERATION ---
+        const firstNames = ["João", "Maria", "Lucas", "Ana", "Pedro", "Julia", "Marcos", "Fernanda", "Gabriel", "Beatriz", "Rafael", "Camila", "Bruno", "Amanda", "Diego", "Letícia", "Thiago", "Larissa", "Rodrigo", "Marina", "Carlos", "Eduardo", "Vitória", "Guilherme", "Isabella", "Marcelo", "Renato", "Aline", "Patrícia", "Mateus"];
+        const lastNames = ["Silva", "Santos", "Oliveira", "Souza", "Rodrigues", "Ferreira", "Alves", "Pereira", "Lima", "Gomes", "Costa", "Ribeiro", "Martins", "Carvalho", "Almeida", "Nunes", "Melo", "Barbosa", "Araújo", "Cardoso", "Dias", "Castro", "Rocha", "Mendes", "Jesus"];
+        const schoolsList = ["Escola A - Fundamental", "Escola B - Ensino Médio", "Escola C - Técnico", "Escola D - EAD Integral", "Escola E - Noturno"];
+
+        const randomItem = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const randomFloat = (min, max) => (Math.random() * (max - min) + min);
+
+        const generateInitialStudents = (count = 100000) => {
+            const subjectsList = ["Matemática", "Português", "História", "Ciências", "Geografia", "Física", "Inglês", "Biologia"];
+            const yearsList = ["1º Ano", "2º Ano", "3º Ano", "8º Ano", "9º Ano"];
+
+            return Array.from({ length: count }).map((_, i) => {
+                const isRisk = Math.random() < 0.25; // 25% at risk
+                const grade = isRisk ? randomFloat(3, 5.9) : randomFloat(6, 10);
+                const progress = isRisk ? randomInt(30, 60) : randomInt(70, 100);
+                const activitiesCompleted = isRisk ? randomInt(5, 12) : randomInt(15, 25);
+                const profile = grade >= 8 ? 'good' : (grade >= 6 ? 'medium' : 'risk');
+
+                let recoverySubjects = [];
+                if (isRisk) {
+                    const numSubjects = randomInt(1, 4);
+                    let shuffled = [...subjectsList].sort(() => 0.5 - Math.random());
+                    recoverySubjects = shuffled.slice(0, numSubjects);
+                }
+
+                return {
+                    id: i + 1,
+                    name: `${randomItem(firstNames)} ${randomItem(lastNames)}`,
+                    ano: randomItem(yearsList),
+                    school: randomItem(schoolsList),
+                    recoverySubjects,
+                    grade: parseFloat(grade.toFixed(1)),
+                    progress,
+                    activitiesCompleted,
+                    profile,
+                    status: isRisk ? 'RISCO' : 'NORMAL',
+                    history: Array.from({ length: 15 }).map((_, j) => ({
+                        time: `T-${15 - j}`,
+                        grade: parseFloat((Math.max(0, Math.min(10, grade + randomFloat(-1.5, 1.5)))).toFixed(1))
+                    })),
+                    lastActive: randomInt(0, 5) // days ago
+                };
+            });
+        };
+
+        const alertMessages = [
+            "Queda de desempenho",
+            "Atividade não entregue",
+            "Risco de reprovação",
+            "Ausência prolongada",
+            "Baixo engajamento nas simulações"
+        ];
+
+        const recommendedActions = [
+            "Agendar mentoria",
+            "Enviar lembrete",
+            "Notificar coordenação",
+            "Sugerir revisão de conteúdo",
+            "Aplicar quiz de recuperação",
+            "Agendar reunião com a família",
+            "Propor aulas de reforço"
+        ];
+
+        // --- CHART COMPONENT ---
+        function LineChartComponent({ students, classHistory }) {
+            const canvasRef = useRef(null);
+            const chartRef = useRef(null);
+
+            useEffect(() => {
+                if (!canvasRef.current || students.length === 0) return;
+
+                if (chartRef.current) {
+                    chartRef.current.destroy();
+                }
+
+                // Limit thin lines up to 60 students to avoid chart lag with 1000+ students
+                const sampleStudents = students.slice(0, 60);
+                const datasets = sampleStudents.map(s => ({
+                    label: s.name,
+                    data: s.history.map(h => h.grade),
+                    borderColor: s.status === 'RISCO' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.15)',
+                    borderWidth: 1,
+                    pointRadius: 0,
+                    tension: 0.4,
+                    fill: false
+                }));
+
+                // 1 thick line representing class average
+                datasets.push({
+                    label: 'Média da Turma',
+                    data: classHistory.map(d => d.media),
+                    borderColor: '#10b981', // green
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderWidth: 3,
+                    pointBackgroundColor: '#10b981',
+                    pointRadius: 2,
+                    tension: 0.4,
+                    fill: true,
+                    order: -1 // draw on top
+                });
+
+                chartRef.current = new Chart(canvasRef.current, {
+                    type: 'line',
+                    data: {
+                        labels: classHistory.map(d => d.time),
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        },
+                        scales: {
+                            y: {
+                                min: 0,
+                                max: 10,
+                                grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                            },
+                            x: {
+                                grid: { display: false }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: '#1e293b',
+                                titleColor: '#fff',
+                                bodyColor: '#94a3b8',
+                                borderColor: '#334155',
+                                borderWidth: 1,
+                                filter: function (tooltipItem) {
+                                    // Only show average in tooltip to avoid massive list
+                                    return tooltipItem.datasetIndex === datasets.length - 1;
+                                }
+                            }
+                        }
+                    }
+                });
+
+                return () => {
+                    if (chartRef.current) chartRef.current.destroy();
+                }
+            }, [students, classHistory]);
+
+            return <canvas ref={canvasRef}></canvas>;
+        }
+
+        // --- MAIN APP COMPONENT ---
+        function App() {
+            const [currentView, setCurrentView] = useState('dashboard');
+            const [students, setStudents] = useState([]);
+            const [alerts, setAlerts] = useState([]);
+            const [historyBySchool, setHistoryBySchool] = useState({ all: [] });
+            const [filter, setFilter] = useState('all');
+            const [selectedSchool, setSelectedSchool] = useState('all');
+            const tickRef = useRef(null);
+
+            // Init
+            useEffect(() => {
+                const initialStudents = generateInitialStudents(100000);
+                setStudents(initialStudents);
+
+                // Initial history for the chart
+                const initialHist = { all: Array.from({ length: 15 }).map((_, i) => ({ time: `T-${15 - i}`, media: parseFloat((randomFloat(6.8, 7.5)).toFixed(1)) })) };
+                schoolsList.forEach(s => {
+                    initialHist[s] = Array.from({ length: 15 }).map((_, i) => ({ time: `T-${15 - i}`, media: parseFloat((randomFloat(6.8, 7.5)).toFixed(1)) }));
+                });
+                setHistoryBySchool(initialHist);
+
+                // Initial alerts
+                generateRandomAlert(initialStudents);
+                generateRandomAlert(initialStudents);
+
+            }, []);
+
+            // Simulation Loop
+            useEffect(() => {
+                if (students.length === 0) return;
+
+                tickRef.current = setInterval(() => {
+                    const newTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                    setStudents(prev => {
+                        let newStudents = [...prev];
+
+                        // Performace opt for 100k items: modify ~1%
+                        const updatesCount = Math.max(4, Math.floor(newStudents.length * 0.01));
+                        
+                        // Mutate array inside for fast history update
+                        for (let i = 0; i < newStudents.length; i++) {
+                            newStudents[i].history.shift();
+                            newStudents[i].history.push({ time: newTime, grade: newStudents[i].grade });
+                        }
+
+                        for (let i = 0; i < updatesCount; i++) {
+                            const sIdx = randomInt(0, newStudents.length - 1);
+                            const s = { ...newStudents[sIdx] };
+
+                            const currGrade = s.grade;
+                            let newGrade = Math.max(0, Math.min(10, currGrade + randomFloat(-1.0, 0.8)));
+                            s.grade = parseFloat(newGrade.toFixed(1));
+
+                            if (s.grade < 6) {
+                                if (s.status !== 'RISCO') {
+                                    s.status = 'RISCO'; s.profile = 'risk';
+                                    s.recoverySubjects = ["Matemática", "Português", "História"].sort(() => 0.5 - Math.random()).slice(0, randomInt(1, 3));
+                                    createAlert(s, "Queda de desempenho");
+                                }
+                            } else {
+                                s.status = 'NORMAL'; s.profile = s.grade >= 8 ? 'good' : 'medium';
+                                s.recoverySubjects = [];
+                            }
+                            newStudents[sIdx] = s;
+                        }
+
+                        if (Math.random() < 0.25) generateRandomAlert(newStudents);
+
+                        setHistoryBySchool(prevHist => {
+                            const newHist = { ...prevHist };
+                            
+                            let allSum = 0;
+                            for(let j=0;j<newStudents.length;j++) allSum += newStudents[j].grade;
+                            const allAvg = newStudents.length > 0 ? allSum / newStudents.length : 0;
+                            newHist['all'] = [...prevHist['all'].slice(1), { time: newTime, media: parseFloat(allAvg.toFixed(1)) }];
+
+                            schoolsList.forEach(school => {
+                                let schoolSum = 0; let schoolCount = 0;
+                                for(let j=0; j<newStudents.length; j++) {
+                                    if(newStudents[j].school === school) { schoolSum += newStudents[j].grade; schoolCount++; }
+                                }
+                                const schoolAvg = schoolCount > 0 ? schoolSum / schoolCount : 0;
+                                newHist[school] = [...prevHist[school].slice(1), { time: newTime, media: parseFloat(schoolAvg.toFixed(1)) }];
+                            });
+
+                            return newHist;
+                        });
+
+                        return newStudents;
+                    });
+                }, 8000);
+
+                return () => clearInterval(tickRef.current);
+            }, [students.length]);
+
+            const generateRandomAlert = (currentStudents) => {
+                const s = randomItem(currentStudents);
+                const issue = randomItem(alertMessages);
+                createAlert(s, issue);
+            };
+
+            const createAlert = (student, issue) => {
+                const action = randomItem(recommendedActions);
+                setAlerts(prev => {
+                    const newAlerts = [
+                        {
+                            id: Date.now() + Math.random(),
+                            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                            studentName: student.name,
+                            studentId: student.id,
+                            issue,
+                            action,
+                            resolved: false
+                        },
+                        ...prev
+                    ];
+                    return newAlerts.slice(0, 20);
+                });
+            };
+
+            const applyIntervention = (studentId, type = 'default') => {
+                setStudents(prev => prev.map(s => {
+                    if (s.id === studentId) {
+                        let boost = randomFloat(1.5, 3.0);
+                        if (type === 'reuniao') boost = randomFloat(2.0, 4.0);
+                        if (type === 'reforco') boost = randomFloat(1.5, 3.5);
+                        const improvedGrade = Math.min(10, s.grade + boost);
+                        const improvedProgress = Math.min(100, s.progress + randomInt(10, 25));
+                        return {
+                            ...s,
+                            grade: parseFloat(improvedGrade.toFixed(1)),
+                            progress: improvedProgress,
+                            status: improvedGrade < 6 ? 'RISCO' : 'NORMAL',
+                            profile: improvedGrade >= 8 ? 'good' : 'medium',
+                            recoverySubjects: improvedGrade < 6 ? s.recoverySubjects : [],
+                            history: [...s.history.slice(1), { time: 'Agora', grade: parseFloat(improvedGrade.toFixed(1)) }]
+                        };
+                    }
+                    return s;
+                }));
+                setAlerts(prev => prev.filter(a => a.studentId !== studentId));
+            };
+
+            const activeStudents = useMemo(() => {
+                if (selectedSchool === 'all') return students;
+                return students.filter(s => s.school === selectedSchool);
+            }, [students, selectedSchool]);
+
+            const activeAlerts = useMemo(() => {
+                if (selectedSchool === 'all') return alerts;
+                return alerts.filter(a => activeStudents.some(s => s.id === a.studentId));
+            }, [alerts, activeStudents, selectedSchool]);
+
+            const totalStudents = activeStudents.length;
+            const studentsAtRisk = activeStudents.filter(s => s.status === 'RISCO').length;
+            const classAverage = totalStudents > 0 ? (activeStudents.reduce((acc, s) => acc + s.grade, 0) / totalStudents).toFixed(1) : 0;
+            const completionRate = totalStudents > 0 ? Math.round(activeStudents.reduce((acc, s) => acc + s.progress, 0) / totalStudents) : 0;
+            const classHistory = historyBySchool[selectedSchool] || historyBySchool['all'] || [];
+
+            const filteredStudents = useMemo(() => {
+                let list = [...activeStudents];
+                if (filter === 'best') list = list.sort((a, b) => b.grade - a.grade);
+                else if (filter === 'risk') list = list.filter(s => s.status === 'RISCO').sort((a, b) => a.grade - b.grade);
+                else if (filter === 'inactive') list = list.filter(s => s.lastActive > 2);
+                else list = list.sort((a, b) => a.id - b.id);
+
+                return list.slice(0, 150); // Mostrar apenas 150 alunos paginados para não travar
+            }, [activeStudents, filter]);
+
+            const SidebarItem = ({ icon: Icon, label, id }) => {
+                const active = currentView === id;
+                return (
+                    <button
+                        onClick={() => setCurrentView(id)}
+                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${active
+                            ? 'bg-brand-blue/20 text-brand-blue border border-brand-blue/30'
+                            : 'text-gray-400 hover:text-white hover:bg-dark-surface'
+                            }`}
+                    >
+                        <Icon />
+                        <span className="font-medium text-sm">{label}</span>
+                    </button>
+                );
+            };
+
+            const MetricCard = ({ title, value, icon: Icon, trend, colorClass }) => (
+                <div className="glass-panel p-6 rounded-2xl flex items-start justify-between">
+                    <div>
+                        <p className="text-gray-400 text-sm font-medium mb-1">{title}</p>
+                        <h3 className="text-3xl font-bold text-white">{value}</h3>
+                        {trend && (
+                            <p className="text-xs mt-2 flex items-center text-gray-400">
+                                {trend > 0 ? <IconTrendingUp /> : trend < 0 ? <IconTrendingDown /> : null}
+                                <span className={`ml-1 ${trend > 0 ? 'text-brand-green' : 'text-brand-red'}`}>
+                                    {trend > 0 ? '+' : ''}{Math.abs(trend)}%
+                                </span>
+                                <span className="ml-1 opacity-70">em relação a ontem</span>
+                            </p>
+                        )}
+                    </div>
+                    <div className={`p-3 rounded-xl bg-dark-bg/50 border border-dark-border ${colorClass}`}>
+                        <Icon />
+                    </div>
+                </div>
+            );
+
+            const StudentCardWidget = ({ student }) => (
+                <div className="glass-panel p-5 rounded-xl animate-slide-in hover:border-brand-blue/30 transition-colors">
+                    <div className="flex justify-between items-start mb-4">
+                        <div>
+                            <h4 className="font-bold text-white flex items-center gap-2">
+                                {student.name}
+                                {student.status === 'RISCO' && <span className="flex h-2 w-2 relative"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-red opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-brand-red"></span></span>}
+                            </h4>
+                            <p className="text-xs text-gray-400">ID: {student.id.toString().padStart(4, '0')} • {student.ano} • Visto há {student.lastActive} dias</p>
+                        </div>
+                        <span className={`text-xs px-2 py-1 rounded-full font-medium ${student.status === 'RISCO' ? 'bg-brand-red/20 text-brand-red border border-brand-red/30' : 'bg-brand-green/20 text-brand-green border border-brand-green/30'}`}>
+                            {student.status}
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <p className="text-xs text-gray-400">Nota Atual</p>
+                            <p className={`text-xl font-bold ${student.status === 'RISCO' ? 'text-brand-red' : 'text-white'}`}>{student.grade.toFixed(1)}</p>
+                        </div>
+                        <div>
+                            <p className="text-xs text-gray-400">Atividades</p>
+                            <p className="text-xl font-bold text-white">{student.activitiesCompleted}</p>
+                        </div>
+                    </div>
+
+                    {student.recoverySubjects && student.recoverySubjects.length > 0 && (
+                        <div className="mb-4 bg-brand-red/10 border border-brand-red/20 p-2 rounded-lg relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-1 h-full bg-brand-red"></div>
+                            <p className="text-[10px] text-brand-red uppercase font-bold tracking-wider mb-2 flex items-center gap-1 pl-1">⚠ Recuperação:</p>
+                            <div className="flex flex-wrap gap-1 pl-1">
+                                {student.recoverySubjects.map(sub => (
+                                    <span key={sub} className="text-[10px] px-1.5 py-0.5 rounded bg-dark-bg/60 text-brand-red/90 border border-brand-red/30 shadow-sm">{sub}</span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="mb-4">
+                        <div className="flex justify-between text-xs mb-1">
+                            <span className="text-gray-400">Progresso Geral</span>
+                            <span className="text-white font-medium">{student.progress}%</span>
+                        </div>
+                        <div className="w-full bg-dark-bg rounded-full h-1.5 border border-dark-border">
+                            <div className={`h-1.5 rounded-full ${student.status === 'RISCO' ? 'bg-brand-red' : 'bg-brand-green'}`} style={{ width: `${student.progress}%` }}></div>
+                        </div>
+                    </div>
+
+                    {student.status === 'RISCO' ? (
+                        <div className="flex flex-col gap-2">
+                            <button
+                                onClick={() => applyIntervention(student.id, 'reuniao')}
+                                className="w-full py-1.5 rounded-lg text-xs font-medium bg-brand-red hover:bg-red-600 text-white transition-colors flex items-center justify-center gap-1 shadow-sm"
+                            >
+                                <IconWarning /> Reunião com Família
+                            </button>
+                            <button
+                                onClick={() => applyIntervention(student.id, 'reforco')}
+                                className="w-full py-1.5 rounded-lg text-xs font-medium border border-brand-red text-brand-red hover:bg-brand-red/20 transition-colors flex items-center justify-center gap-1"
+                            >
+                                <IconWarning /> Aulas de Reforço
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            onClick={() => applyIntervention(student.id, 'default')}
+                            className="w-full py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-2 bg-dark-bg text-brand-blue hover:bg-dark-surface border border-brand-blue/30"
+                        >
+                            <IconCheck /> Estimular Aluno
+                        </button>
+                    )}
+                </div>
+            );
+
+            const DashboardView = () => (
+                <div className="space-y-6 animate-slide-in">
+                    <header className="mb-8">
+                        <h1 className="text-2xl font-bold tracking-tight text-white mb-1">Visão Institucional</h1>
+                        <p className="text-gray-400 text-sm">Acompanhamento e monitoramento de desempenho EAD das instituições (100 mil alunos)</p>
+                    </header>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <MetricCard title="Total de Alunos" value={totalStudents} icon={IconUsers} colorClass="text-brand-blue" />
+                        <MetricCard title="Alunos em Risco" value={studentsAtRisk} icon={IconAlerts} trend={-12} colorClass="text-brand-red" />
+                        <MetricCard title="Média Geral" value={classAverage} icon={IconTrendingUp} trend={2.4} colorClass="text-brand-green" />
+                        <MetricCard title="Taxa de Conclusão" value={`${completionRate}%`} icon={IconDashboard} trend={5} colorClass="text-brand-yellow" />
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 glass-panel p-6 rounded-2xl flex flex-col h-[400px]">
+                            <h3 className="text-lg font-bold text-white mb-1">Desempenho Institucional</h3>
+                            <p className="text-xs text-gray-400 mb-4">Acompanhe a evolução global e amostragem de estudantes da instituição</p>
+                            <div className="relative flex-1 w-full">
+                                <div className="absolute inset-0">
+                                    <LineChartComponent students={activeStudents} classHistory={classHistory} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="glass-panel p-6 rounded-2xl flex flex-col h-[400px]">
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                    Alertas em Tempo Real
+                                    {activeAlerts.length > 0 && <span className="bg-brand-red text-white text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">{activeAlerts.length}</span>}
+                                </h3>
+                            </div>
+                            <div className="flex-1 overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+                                {activeAlerts.length === 0 ? (
+                                    <div className="text-center py-10 text-gray-500 text-sm">Nenhum alerta pendente</div>
+                                ) : (
+                                    activeAlerts.map(alert => (
+                                        <div key={alert.id} className="bg-dark-bg/60 border border-brand-red/20 rounded-lg p-3 animate-slide-in relative overflow-hidden group">
+                                            <div className="absolute top-0 left-0 w-1 h-full bg-brand-red"></div>
+                                            <div className="flex justify-between items-start mb-1">
+                                                <span className="text-xs font-semibold text-brand-red">{alert.studentName}</span>
+                                                <span className="text-[10px] text-gray-500">{alert.time}</span>
+                                            </div>
+                                            <p className="text-sm text-gray-300 font-medium mb-2">{alert.issue}</p>
+                                            <div className="flex justify-between items-center">
+                                                <span className="text-xs text-brand-yellow flex items-center gap-1">
+                                                    <IconDashboard /> {alert.action}
+                                                </span>
+                                                <button onClick={() => applyIntervention(alert.studentId)} className="text-[10px] bg-dark-surface hover:bg-brand-blue/20 text-white px-2 py-1 rounded border border-dark-border transition">
+                                                    Intervir
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="glass-panel p-6 rounded-2xl mb-6 border border-brand-yellow/30 relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-brand-yellow/10 blur-[50px] pointer-events-none"></div>
+                        <div className="flex justify-between items-center mb-6 relative">
+                            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                                <span className="text-brand-yellow text-xl">★</span> Ranking dos Melhores Alunos
+                            </h3>
+                            <button onClick={() => { setFilter('best'); setCurrentView('students'); }} className="text-sm text-brand-yellow hover:text-yellow-400 font-medium tracking-wide">Top Alunos</button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 relative">
+                            {[...activeStudents].sort((a, b) => b.grade - a.grade).slice(0, 4).map(s => <StudentCardWidget key={`best-${s.id}`} student={s} />)}
+                        </div>
+                    </div>
+
+                    <div className="glass-panel p-6 rounded-2xl">
+                        <div className="flex justify-between items-center mb-6">
+                            <h3 className="text-lg font-bold text-white">Alunos Recentes</h3>
+                            <button onClick={() => setCurrentView('students')} className="text-sm text-brand-blue hover:text-blue-400">Ver todos</button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {activeStudents.slice(0, 4).map(s => <StudentCardWidget key={`recent-${s.id}`} student={s} />)}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const StudentsView = () => (
+                <div className="animate-slide-in h-full flex flex-col">
+                    <header className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-2xl font-bold tracking-tight text-white mb-1">Gestão de Alunos</h1>
+                            <p className="text-gray-400 text-sm">Monitore e intervenha no desempenho individual</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => setFilter('all')} className={`px-4 py-2 rounded-lg text-sm font-medium transition ${filter === 'all' ? 'bg-brand-blue text-white' : 'bg-dark-surface text-gray-400 border border-dark-border hover:text-white'}`}>Todos</button>
+                            <button onClick={() => setFilter('best')} className={`px-4 py-2 rounded-lg text-sm font-medium transition ${filter === 'best' ? 'bg-brand-green text-white' : 'bg-dark-surface text-gray-400 border border-dark-border hover:text-white'}`}>Melhores</button>
+                            <button onClick={() => setFilter('risk')} className={`px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 ${filter === 'risk' ? 'bg-brand-red text-white' : 'bg-dark-surface text-gray-400 border border-dark-border hover:text-white'}`}>Em Risco <span className="bg-dark-bg/50 px-1.5 rounded-sm text-white">{studentsAtRisk}</span></button>
+                        </div>
+                    </header>
+
+                    <div className="flex-1 overflow-y-auto pb-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+                            {filteredStudents.map(s => <StudentCardWidget key={s.id} student={s} />)}
+                        </div>
+                        {filteredStudents.length === 0 && (
+                            <div className="text-center py-20 text-gray-500">
+                                Nenhum aluno encontrado para este filtro.
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="flex h-screen overflow-hidden bg-dark-bg selection:bg-brand-blue/30 text-white">
+                    <aside className="w-64 border-r border-dark-border bg-dark-bg/80 backdrop-blur flex flex-col z-10 shrink-0">
+                        <div className="h-16 flex items-center px-6 border-b border-dark-border">
+                            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-blue to-blue-600 flex items-center justify-center mr-3 shadow-lg shadow-brand-blue/20">
+                                <span className="text-white font-bold text-xl">D</span>
+                            </div>
+                            <span className="font-bold text-lg tracking-tight text-white shadow-sm">DataEducation</span>
+                        </div>
+                        <nav className="p-4 flex-1 space-y-2">
+                            <SidebarItem icon={IconDashboard} label="Dashboard" id="dashboard" />
+                            <SidebarItem icon={IconUsers} label="Alunos" id="students" />
+                        </nav>
+                        <div className="p-4 border-t border-dark-border">
+                            <div className="glass-panel rounded-lg p-4 flex items-center gap-3">
+                                <div className="relative">
+                                    <div className="w-2 h-2 rounded-full bg-brand-green animate-ping absolute"></div>
+                                    <div className="w-2 h-2 rounded-full bg-brand-green relative"></div>
+                                </div>
+                                <div className="text-xs">
+                                    <p className="text-white font-medium">Simulação Ativa</p>
+                                    <p className="text-gray-500">Dados em tempo real</p>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <main className="flex-1 h-screen overflow-y-auto relative flex flex-col">
+                        <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-brand-blue/10 blur-[100px] pointer-events-none"></div>
+                        <div className="fixed bottom-[-10%] right-[-10%] w-[30%] h-[30%] rounded-full bg-brand-green/5 blur-[80px] pointer-events-none"></div>
+
+                        {/* Topbar: Prof Coordenador e Seleção de Escola */}
+                        <header className="flex-shrink-0 flex justify-between items-center px-8 py-4 border-b border-dark-border bg-dark-bg/80 backdrop-blur z-20 sticky top-0">
+                            <div className="flex items-center gap-4">
+                                <select 
+                                    className="bg-dark-surface text-white border border-dark-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-brand-blue"
+                                    value={selectedSchool}
+                                    onChange={(e) => setSelectedSchool(e.target.value)}
+                                >
+                                    <option value="all">Todas as Instituições</option>
+                                    {schoolsList.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                            <div className="flex items-center gap-4 group cursor-pointer hover:bg-dark-surface p-2 rounded-xl transition">
+                                <div className="text-right">
+                                    <p className="text-sm font-bold text-white group-hover:text-brand-blue transition">Prof. Carlos Silva</p>
+                                    <p className="text-xs text-gray-400">Coordenador Geral</p>
+                                </div>
+                                <img src="https://ui-avatars.com/api/?name=Carlos+Silva&background=3b82f6&color=fff&size=128" alt="Coordenador" className="w-11 h-11 rounded-full border-2 border-brand-blue shadow-lg shadow-brand-blue/20" />
+                            </div>
+                        </header>
+
+                        <div className="px-8 py-6 flex-1 max-w-7xl mx-auto w-full">
+                            {currentView === 'dashboard' && <DashboardView />}
+                            {currentView === 'students' && <StudentsView />}
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        try {
+            const root = ReactDOM.createRoot(document.getElementById('root'));
+            root.render(<App />);
+        } catch (e) {
+            console.error("Erro ao montar o React:", e);
+            document.getElementById('error-boundary').style.display = 'block';
+            document.getElementById('error-message').textContent = e.message;
+        }
+    </script>
+</body>
+
+</html>
